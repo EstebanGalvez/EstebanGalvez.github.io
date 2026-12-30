@@ -86,11 +86,12 @@ let escena = null;
 function medir() {
   vh = innerHeight; movil = innerWidth <= 820; muesca = innerWidth * (movil ? .14 : .09);
   pasos = $$('[data-form]').map(e => { const [a, b] = abs(e); if (e.dataset.form === 'cierre') return { f: 'cierre', ini: a, fin: a + vh * .5 };       // completo justo cuando la sección queda en pantalla
+    if (e.dataset.form === 'marco') return { f: 'marco', ini: a - vh * .5, fin: b - vh * .5 };
     const m = Math.min(.34 * vh, .28 * (b - a)); return { f: e.dataset.form, ini: a + m, fin: b - m }; });
   for (let i = 1; i < pasos.length; i++) if (pasos[i].ini <= pasos[i - 1].fin) pasos[i].ini = pasos[i - 1].fin + 1;
   claros = $$('[data-tono]').map(e => [...abs(e), e.dataset.tono]);
   fichasY = centros('.ficha'); plazosY = centros('.plazo'); planesY = centros('.plan');
-  secs = $$('nav a').map(a => [a, abs($(a.getAttribute('href')))]);
+  secs = $$('nav a').map(a => [a, abs($(a.getAttribute('href')))]); secs[0][1][1] = secs[1][1][0];       // Nosotros incluye a Esteban
   escena?.medir();
 }
 // Índice continuo del elemento que cruza la línea de lectura
@@ -124,7 +125,7 @@ function lecturas() {
 }
 
 // Teléfono: la escena se ve por una ventana superior, recortada donde termina su sección
-const marcos = $$('.archivo, .calendario, .plan-lista, .calc'), suben = $$('.paso-c > *, .intro > *'), cierre = $('#contacto');
+const marcos = $$('.archivo, .calendario, .plan-lista, .calc'), suben = $$('.paso-c > *, .intro > *, .asesor-t > *'), cierre = $('#contacto'), retrato = $('.retrato-m'), foto = $('.retrato-m img');
 let fondo = -1;
 function ventana() {
   let b = -1;
@@ -153,6 +154,8 @@ function cuadro(t) {
   const A = pasos[i], B = pasos[Math.min(i + 1, pasos.length - 1)], q = lim((c - A.ini) / (A.fin - A.ini));
   let k = A === B ? 0 : lim((c - A.fin) / (B.ini - A.fin));
   if (quieto) { canvas.style.opacity = k > 0 && k < 1 ? Math.abs(k - .5) * 2 : 1; k = k < .5 ? 0 : 1; }
+  if (A.f === 'marco' || B.f === 'marco') { const r = retrato.getBoundingClientRect(); e.marco = [r.left, r.top, r.width, r.height];
+    foto.classList.toggle('ya', A.f === 'marco' && k < .02 && q > .4); }       // entra y sale completa, nunca queda a medias
   escena.pintar(A.f, quieto && A.f === 'logo' ? 0 : q, B.f, 0, k);
   ventana();
   const enCaos = A.f === 'caos' && k < .02, ps = enCaos ? escena.peligros(q) : null;
@@ -165,7 +168,7 @@ function cuadro(t) {
 const canvas = $('#escena');
 async function iniciar() {
   medir(); textos(); L = lecturas(); barra(); pintarSolicitud();
-  try { const { crearEscena } = await import('./escena.js'); escena = crearEscena(canvas); medir(); Object.assign(escena.est, { ficha: L.f, plazo: L.p, plan: L.l }); sy = scrollY; requestAnimationFrame(cuadro); raiz.classList.add('gl'); }
+  try { const { crearEscena } = await import('./escena.js?v=4'); escena = crearEscena(canvas); medir(); Object.assign(escena.est, { ficha: L.f, plazo: L.p, plan: L.l }); sy = scrollY; requestAnimationFrame(cuadro); raiz.classList.add('gl'); }
   catch (err) { console.warn('VIGÍA: sin WebGL, se muestra la versión estática.', err); raiz.classList.add('sin-gl'); canvas.remove(); lineas.concat(pr, inicioT).forEach(e => e.removeAttribute('style')); medir(); }
   let r; new ResizeObserver(() => { clearTimeout(r); r = setTimeout(() => { medir(); textos(); L = lecturas(); barra(); }, 120); }).observe(document.body);
   canvas.addEventListener?.('webglcontextlost', e => { e.preventDefault(); location.reload(); }, { once: true });

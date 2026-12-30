@@ -82,7 +82,7 @@ export function crearEscena(canvas) {
 
   // Estado
   let W = 1, H = 1, asp = 1, movil = false, medioH = 1, medioW = 1, cols = 30, filas = 12;
-  const est = { t: 0, px: 0, py: 0, ficha: 0, plazo: 0, plan: 0, torre: 35, sube: 0 };
+  const est = { t: 0, px: 0, py: 0, ficha: 0, plazo: 0, plan: 0, torre: 35, sube: 0, marco: null };
   const DIST = 15;
 
   const o = { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0, sx: 1, sy: 1, sz: 1, c: GRAFITO, c2: GRAFITO, m: 0, l: 1 };
@@ -120,6 +120,24 @@ export function crearEscena(canvas) {
       const c = i % cols, f = floor(i / cols), w = medioW * 2.08 / cols, h = medioH * 2.08 / filas;
       const k = suave((q - .3 - (c / cols * .6 + (1 - f / filas) * .4) * .26) / .16);
       pon((c - (cols - 1) / 2) * w, (f - (filas - 1) / 2) * h, sin(k * PI) * 1.3, 0, k * PI, 0, w * .972, h / 1.4 * .985, 1, k > .5 ? MORADO : GRAFITO, k > .5 ? 1.5 : .8 + R[0][i] * .45);
+    },
+    // Retrato: un panel en V detrás de la foto y un marco de láminas que lo recorre. est.marco es el recuadro de la foto en pantalla
+    marco(i, q) {
+      const r = est.marco; if (!r) return fuera(i);
+      const u = medioH * 2 / H, w = r[2] * u, h = r[3] * u, cx = (r[0] + r[2] / 2 - W / 2) * u, y0 = (H / 2 - r[1]) * u, v = w * .12, C = 12, F = 12;
+      if (i < C * F) {
+        const c = i % C, f = floor(i / C), a = w / C, b = (h - v) / F, x = (c - (C - 1) / 2) * a, k = suave((q - .24 - (c / C * .5 + (1 - f / F) * .5) * .16) / .13);
+        const baja = v * (1 - abs(x) / (w / 2)), brillo = Math.exp(-(((x / w + .5 + f / F * .5) - (est.t * .16 % 2.6 - .5)) ** 2) / .03);
+        return pon(cx + x, y0 - baja - (F - f - .5) * b, sin(k * PI) * .8, 0, k * PI, 0, a * .965, b / 1.4 * .965, 1, k > .5 ? MORADO : GRAFITO, k > .5 ? .8 + .3 * (1 - f / F) * .5 + brillo * .7 : 1.1 + R[0][i] * .4);
+      }
+      // contorno: dos lados rectos y dos quiebres en V
+      const n = N - C * F, g = w * .045, X = w / 2 + g, T = y0 + g * 1.15, V = v * (1 + 2 * g / w), P = h - v + g * 2.3, L = Math.hypot(X, V), total = 2 * P + 4 * L;
+      const j = i - C * F; let s = j / n * total, x, y, an; const pend = Math.atan2(V, X);
+      if (s < L) { x = -X + s / L * X; y = T - s / L * V; an = PI / 2 - pend; } else if ((s -= L) < L) { x = s / L * X; y = T - V + s / L * V; an = PI / 2 + pend; }
+      else if ((s -= L) < P) { x = X; y = T - s; an = 0; } else if ((s -= P) < L) { x = X - s / L * X; y = T - P - s / L * V; an = -PI / 2 - pend; }
+      else if ((s -= L) < L) { x = -s / L * X; y = T - P - V + s / L * V; an = -PI / 2 + pend; } else { s -= L; x = -X; y = T - P + s; an = PI; }
+      const nace = suave((q - .1 - j / n * .3) / .1), luzM = ((j / n - est.t * .06) % 1 + 1) % 1, b = suave(1 - luzM * 6), t = w * .034;
+      pon(cx + x, y, 0, 0, 1.0, an, t * 1.5 * nace + .001, total / n * .5 * nace + .001, .8, PLATA, .95 + b * .5, MORADO, b);
     },
     previa(i, q) { matriz(i, false, .12 + .88 * suave(q * 1.6), GRAFITO); o.l *= 1.5 + R[0][i] * .5; },
     diagnostico(i, q) {
@@ -176,6 +194,7 @@ export function crearEscena(canvas) {
       return orb(0, 0, movil ? DIST / 1.75 : DIST, 0, mez(.24, 0, suave(q * 1.4)), { oy: movil ? mez(.2, 0, suave(q * 1.4)) : 0, logo: { x: k * .1 * e, y: -k * 1.35 * e, z: k * 16.5, ry: (1 - k) * (-.36 + est.px * .22), rx: (1 - k) * (.04 + est.py * .12), s: e * .92 } }); },
     caos: q => orb(-.16 + q * .32, .36, movil ? 9.5 : 15.5, 0, 0, { oy: movil ? -.1 : -.17 }),
     muro: () => orb(0, 0, movil ? DIST / 1.75 : DIST, 0, 0, { oy: 0 }),
+    marco: () => orb(0, 0, movil ? DIST / 1.75 : DIST, 0, 0, { oy: 0 }),
     previa: q => orb(.5 + q * .15, .5, 18.5, 1.2),
     diagnostico: q => orb(.65 + q * .1, .44, 18, 1.4),
     propuesta: q => orb(.72 + q * .12, .4, 19, 1.3, .22),
