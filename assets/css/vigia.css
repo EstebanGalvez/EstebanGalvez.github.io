@@ -255,6 +255,15 @@ address{display:flex;flex-wrap:wrap;gap:.4rem 2rem;font-style:normal}
 address a{padding:.4rem 0}
 footer p{color:var(--tinta2);width:100%}
 
+/* WhatsApp flotante */
+.wa{position:fixed;right:calc(1.6rem + env(safe-area-inset-right));bottom:calc(1.6rem + env(safe-area-inset-bottom));z-index:8;display:grid;place-items:center;width:3.9rem;height:3.9rem;border-radius:50%;background:#25D366;box-shadow:0 6px 18px rgba(11,11,16,.35);transition:transform .2s var(--sale),background-color .16s,opacity .2s}
+.wa:active{transform:scale(.95)}
+@media(hover:hover){.wa:hover{background:#1EBE5A;transform:translateY(-3px)}}
+.wa:focus-visible{outline:3px solid #fff;outline-offset:3px;box-shadow:0 0 0 7px var(--carbon)}
+@media(max-width:820px){.wa{right:1rem;bottom:calc(1rem + env(safe-area-inset-bottom));width:3.5rem;height:3.5rem}.wa svg{width:29px;height:29px}
+  footer{padding-bottom:6rem}
+  body:has(#form :is(input,textarea):focus) .wa{opacity:0;pointer-events:none}}   /* no tapar lo que se escribe */
+
 /* Entradas */
 .js .rev{opacity:0;transform:translateY(26px);transition:opacity .7s var(--sale),transform .9s var(--sale)}
 .js .rev.ya{opacity:1;transform:none}
