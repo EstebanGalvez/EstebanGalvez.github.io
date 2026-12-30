@@ -31,6 +31,7 @@ img,video{display:block;max-width:100%;height:auto}
 .p{fill:currentColor}.v{fill:var(--morado)}
 
 #escena{position:fixed;inset:0;width:100%;height:100%;height:100lvh;z-index:0;pointer-events:none}
+#velo{display:none;position:fixed;inset:0;z-index:3;pointer-events:none;opacity:0;background:linear-gradient(var(--carbon) var(--hor),rgba(11,11,16,.86) calc(var(--hor) + 1rem),rgba(11,11,16,.5) calc(var(--hor) + 2rem),rgba(11,11,16,.16) calc(var(--hor) + 3rem),rgba(11,11,16,0) calc(var(--hor) + 4rem))}
 #peligros{position:fixed;inset:0;z-index:1;pointer-events:none;overflow:hidden}
 .haz{position:absolute;left:0;top:0;opacity:0;font:500 1.15rem/1 Poppins,sans-serif;white-space:nowrap;padding:.5rem .7rem;background:var(--carbon);will-change:transform,opacity}
 .haz::before{content:"";position:absolute;right:100%;top:50%;width:1.7rem;height:1px;background:var(--violeta)}
@@ -290,7 +291,7 @@ footer p{color:var(--tinta2);width:100%}
   nav{position:fixed;inset:3.95rem 0 0;background:var(--carbon);color:#fff;flex-direction:column;gap:0;padding:2rem var(--margen);visibility:hidden;opacity:0;transition:opacity .2s,visibility .2s}
   nav.abierto{visibility:visible;opacity:1}
   nav a{font:800 2.2rem/1.1 Montserrat,sans-serif;letter-spacing:-.035em;padding:.8rem 0}
-  .inicio{height:140vh}
+  .inicio{height:140vh}.acciones{gap:.75rem 1.2rem}
   .inicio-t p{font-size:1rem;margin:1.1rem 0 1.2rem}
   .caos{height:175vh}.muro{height:165vh}
   .lineas p{top:13vh;font-size:2.7rem}
@@ -302,16 +303,18 @@ footer p{color:var(--tinta2);width:100%}
   .asesor h2{font-size:clamp(2.4rem,11vw,4.4rem)}.asesor-t div{margin:.9rem 0 .6rem;font-size:1rem}.asesor strong{font-size:1.1rem}.asesor .exp{margin-top:.4rem}
   .mv div:last-child,.mes-l div:nth-child(n){margin-top:0}
   .valor dl div{gap:.5rem}
-  .intro{justify-content:flex-end;padding-bottom:12vh;min-height:100svh}
+  .intro{justify-content:flex-end;padding-top:calc(var(--hor) + 4.5rem);padding-bottom:9vh;min-height:100svh}
   .paso{height:125vh}
   .paso-c{width:auto;margin:0;padding:0 var(--margen) 9vh;justify-content:flex-end}
   .num{margin-bottom:.9rem}
   .grande{margin-top:.7rem}.nota{margin-top:.6rem}
-  /* En teléfono la escena ocupa una ventana fija arriba y el texto pasa por debajo */
-  .ventana #escena{z-index:3}
-  .archivo,.calendario,.plan-lista,.calc{position:relative}
-  .archivo::before,.calendario::before,.plan-lista::before,.calc::before{content:"";display:block;position:sticky;top:0;height:46vh;height:46svh;background:linear-gradient(var(--carbon) 92%,transparent);z-index:1}
-  .calc{display:block}
+  /* En teléfono el 3D va delante, en la mitad superior, y el velo disuelve el texto antes de tocarlo. Las secciones claras pasan por encima de todo */
+  main{z-index:auto}
+  main>section:not(.karin),.karin>.intro,.calendario{position:relative;z-index:2}
+  main>section.claro,main>section.blanco,main>section.video,.anexos{z-index:5}main>section.detalle{z-index:6}
+  #velo{display:block}
+  .zona #escena{z-index:4;-webkit-mask-image:linear-gradient(#000 calc(var(--hor) - 1.5rem),transparent calc(var(--hor) + .75rem));mask-image:linear-gradient(#000 calc(var(--hor) - 1.5rem),transparent calc(var(--hor) + .75rem))}
+  .calc{display:block;min-height:0}
   .fichas,.plazos,.plan,.calc-c{width:auto;margin:0;padding-left:var(--margen);padding-right:var(--margen)}
   .fichas{padding-top:4rem}
   .archivo{padding:0 0 20vh}
@@ -325,6 +328,7 @@ footer p{color:var(--tinta2);width:100%}
   .tabla{margin-right:calc(var(--margen)*-1)}
   .marco{margin-left:calc(var(--margen)*-1)}
   .cierre-c{width:auto;padding-top:45svh;justify-content:flex-start}
+  .cierre h2{font-size:min(2.9rem,12vw)!important}
   .campos{grid-template-columns:1fr}
   address{flex-direction:column}
   .haz{font-size:.84rem}.haz::before{display:none}
@@ -332,7 +336,7 @@ footer p{color:var(--tinta2);width:100%}
 
 @media(max-width:820px) and (max-height:740px){.retrato-m{width:34svh;margin-top:3vh}.asesor-c{gap:1.7rem;padding-bottom:3.5rem}.asesor h2{font-size:2.2rem}}
 
-.sin-gl .inicio{height:100vh}.sin-gl .paso,.sin-gl .intro,.sin-gl .plan,.sin-gl .calc,.sin-gl .plazo{height:auto;min-height:0;padding-top:4rem;padding-bottom:4rem}.sin-gl .paso-c{position:static;height:auto;padding-bottom:0}.sin-gl .archivo::before,.sin-gl .calendario::before,.sin-gl .plan-lista::before,.sin-gl .calc::before{display:none}.sin-gl .caos,.sin-gl .muro{height:auto}.sin-gl .caos .fijo,.sin-gl .muro .fijo{position:static;height:auto;padding:5rem var(--margen)}.sin-gl .lineas p{position:static;opacity:1;margin:0 0 2rem;text-align:left}.sin-gl .promesa span{grid-area:auto;opacity:1}
+.sin-gl .inicio{height:100vh}.sin-gl .paso,.sin-gl .intro,.sin-gl .plan,.sin-gl .calc,.sin-gl .plazo{height:auto;min-height:0;padding-top:4rem;padding-bottom:4rem}.sin-gl .paso-c{position:static;height:auto;padding-bottom:0}.sin-gl .caos,.sin-gl .muro{height:auto}.sin-gl .caos .fijo,.sin-gl .muro .fijo{position:static;height:auto;padding:5rem var(--margen)}.sin-gl .lineas p{position:static;opacity:1;margin:0 0 2rem;text-align:left}.sin-gl .promesa span{grid-area:auto;opacity:1}
 @media(prefers-reduced-motion:reduce){
   .inicio{height:125vh}
   *,*::before,*::after{transition-duration:.01ms!important}

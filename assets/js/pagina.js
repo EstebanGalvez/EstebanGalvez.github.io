@@ -92,7 +92,8 @@ function medir() {
   claros = $$('[data-tono]').map(e => [...abs(e), e.dataset.tono]);
   fichasY = centros('.ficha'); plazosY = centros('.plazo'); planesY = centros('.plan');
   secs = $$('nav a').map(a => [a, abs($(a.getAttribute('href')))]); secs[0][1][1] = secs[1][1][0];       // Nosotros incluye a Esteban
-  escena?.medir();
+  zona = [abs(metodo)[0], abs(detalle)[0] + vh * .6]; raiz.style.setProperty('--hor', Math.round(canvas.clientHeight * .44) + 'px');
+  if (escena) { escena.est.libre = inicioT.offsetTop; escena.medir(); }
 }
 // Índice continuo del elemento que cruza la línea de lectura
 const indice = (ys, y) => { if (y <= ys[0]) return 0; for (let i = 1; i < ys.length; i++) if (y < ys[i]) return i - 1 + (y - ys[i - 1]) / (ys[i] - ys[i - 1]); return ys.length - 1; };
@@ -124,21 +125,17 @@ function lecturas() {
   return { f: reposo(f), p: reposo(p), l: reposo(l) };
 }
 
-// Teléfono: la escena se ve por una ventana superior, recortada donde termina su sección
-const marcos = $$('.archivo, .calendario, .plan-lista, .calc'), suben = $$('.paso-c > *, .intro > *, .asesor-t > *'), cierre = $('#contacto'), retrato = $('.retrato-m'), foto = $('.retrato-m img');
-let fondo = -1;
-function ventana() {
-  let b = -1;
-  if (movil) marcos.forEach(m => { const r = m.getBoundingClientRect(); if (r.top < vh * .5 && r.bottom > (m.classList.contains('archivo') ? vh * .46 : 0)) b = Math.max(b, Math.min(r.bottom, vh * .46)); });
-  if (b !== fondo) { fondo = b; raiz.classList.toggle('ventana', b >= 0); canvas.style.clipPath = b >= 0 ? `inset(0 0 ${Math.max(0, canvas.clientHeight - b)}px 0)` : ''; }
-}
-function despejar() {
-  suben.forEach(e => { if (!movil) { if (e.style.opacity) e.style.opacity = ''; return; } const r = e.getBoundingClientRect(); if (r.bottom > -vh && r.top < vh) e.style.opacity = lim((r.bottom - vh * .44) / (vh * .08)); });
+// Teléfono: desde el método hasta los planes el 3D va delante y un velo disuelve el texto antes de que lo toque
+const cierre = $('#contacto'), retrato = $('.retrato-m'), foto = $('.retrato-m img'), velo = $('#velo'), metodo = $('#metodo'), detalle = $('.detalle');
+let zona = [0, 0], v0 = -1;
+function velar(k) {          // k: cuánto se ha deshecho ya el retrato
+  const o = movil && scrollY < zona[1] ? (scrollY > zona[0] ? 1 : k) : 0;
+  if (o !== v0) { v0 = o; raiz.classList.toggle('zona', o > 0); velo.style.opacity = o; }
 }
 
 /* ---------- Bucle ---------- */
 let sy = scrollY, antes = 0, px = 0, py = 0, mx = 0, my = 0, L = { f: 0, p: 0, l: 0 }, pedir = false;
-addEventListener('scroll', () => { if (!pedir) { pedir = true; requestAnimationFrame(() => { pedir = false; textos(); despejar(); ventana(); L = lecturas(); barra(); }); } }, { passive: true });
+addEventListener('scroll', () => { if (!pedir) { pedir = true; requestAnimationFrame(() => { pedir = false; textos(); L = lecturas(); barra(); }); } }, { passive: true });
 if (matchMedia('(hover:hover) and (pointer:fine)').matches) addEventListener('pointermove', e => { mx = e.clientX / innerWidth * 2 - 1; my = e.clientY / innerHeight * 2 - 1; }, { passive: true });
 
 function cuadro(t) {
@@ -157,7 +154,7 @@ function cuadro(t) {
   if (A.f === 'marco' || B.f === 'marco') { const r = retrato.getBoundingClientRect(); e.marco = [r.left, r.top, r.width, r.height];
     foto.classList.toggle('ya', A.f === 'marco' && k < .02 && q > .4); }       // entra y sale completa, nunca queda a medias
   escena.pintar(A.f, quieto && A.f === 'logo' ? 0 : q, B.f, 0, k);
-  ventana();
+  velar(A.f === 'marco' ? lim(k / .2) : +(A.f !== 'logo' && A.f !== 'caos' && A.f !== 'muro'));
   const enCaos = A.f === 'caos' && k < .02, ps = enCaos ? escena.peligros(q) : null;
   haces.forEach((h, j) => { if (!ps || !ps[j]) { h.style.opacity = 0; return; } const [x, y, o] = ps[j], ancho = h.offsetWidth; if (movil) { h.style.opacity = o; h.style.transform = `translate(${lim(x - ancho / 2, 12, innerWidth - ancho - 12)}px,${y - 16}px)`; return; }
     const der = x + 40 + ancho < innerWidth;
@@ -168,7 +165,7 @@ function cuadro(t) {
 const canvas = $('#escena');
 async function iniciar() {
   medir(); textos(); L = lecturas(); barra(); pintarSolicitud();
-  try { const { crearEscena } = await import('./escena.js?v=4'); escena = crearEscena(canvas); medir(); Object.assign(escena.est, { ficha: L.f, plazo: L.p, plan: L.l }); sy = scrollY; requestAnimationFrame(cuadro); raiz.classList.add('gl'); }
+  try { const { crearEscena } = await import('./escena.js?v=8'); escena = crearEscena(canvas); medir(); Object.assign(escena.est, { ficha: L.f, plazo: L.p, plan: L.l }); sy = scrollY; requestAnimationFrame(cuadro); raiz.classList.add('gl'); }
   catch (err) { console.warn('VIGÍA: sin WebGL, se muestra la versión estática.', err); raiz.classList.add('sin-gl'); canvas.remove(); lineas.concat(pr, inicioT).forEach(e => e.removeAttribute('style')); medir(); }
   let r; new ResizeObserver(() => { clearTimeout(r); r = setTimeout(() => { medir(); textos(); L = lecturas(); barra(); }, 120); }).observe(document.body);
   canvas.addEventListener?.('webglcontextlost', e => { e.preventDefault(); location.reload(); }, { once: true });

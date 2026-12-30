@@ -82,7 +82,7 @@ export function crearEscena(canvas) {
 
   // Estado
   let W = 1, H = 1, asp = 1, movil = false, medioH = 1, medioW = 1, cols = 30, filas = 12;
-  const est = { t: 0, px: 0, py: 0, ficha: 0, plazo: 0, plan: 0, torre: 35, sube: 0, marco: null };
+  const est = { t: 0, px: 0, py: 0, ficha: 0, plazo: 0, plan: 0, torre: 35, sube: 0, marco: null, libre: 0 };
   const DIST = 15;
 
   const o = { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0, sx: 1, sy: 1, sz: 1, c: GRAFITO, c2: GRAFITO, m: 0, l: 1 };
@@ -189,24 +189,27 @@ export function crearEscena(canvas) {
 
   // Encuadre por forma: ángulo, elevación, distancia, altura de mira, desplazamiento en pantalla
   const orb = (a, e, d, y = 0, ox = .23, extra = {}) => ({ a, e, d: movil ? d * 1.75 : d, y, ox: movil ? 0 : ox, oy: movil ? .23 : 0, logo: null, ...extra });
+  // En teléfono: cuánto se aleja (z) y se sube (s) cada figura para caber entre la barra y el texto
+  const tel = (v, z, s = 0) => { if (movil) { v.d *= z; v.oy += s; } return v; };
   const VISTA = {
-    logo(q) { const k = q * q * (3 - 2 * q), e = movil ? .56 : 1;
-      return orb(0, 0, movil ? DIST / 1.75 : DIST, 0, mez(.24, 0, suave(q * 1.4)), { oy: movil ? mez(.2, 0, suave(q * 1.4)) : 0, logo: { x: k * .1 * e, y: -k * 1.35 * e, z: k * 16.5, ry: (1 - k) * (-.36 + est.px * .22), rx: (1 - k) * (.04 + est.py * .12), s: e * .92 } }); },
+    logo(q) { if (movil) q = lim((q - .24) / .76);      // quieto mientras se lee el título
+      const k = q * q * (3 - 2 * q), hueco = (est.libre - 76) / H, e = movil ? lim(.56 * hueco / .33, .26, .62) : 1;      // en teléfono cabe entre la barra y el título
+      return orb(0, 0, movil ? DIST / 1.75 : DIST, 0, mez(.24, 0, suave(q * 1.4)), { oy: movil ? mez(.5 - (est.libre + 60) / 2 / H, 0, suave(q * 1.4)) : 0, logo: { x: k * .1 * e, y: -k * 1.35 * e, z: k * 16.5, ry: (1 - k) * (-.36 + est.px * .22), rx: (1 - k) * (.04 + est.py * .12), s: e * .92 } }); },
     caos: q => orb(-.16 + q * .32, .36, movil ? 9.5 : 15.5, 0, 0, { oy: movil ? -.1 : -.17 }),
     muro: () => orb(0, 0, movil ? DIST / 1.75 : DIST, 0, 0, { oy: 0 }),
     marco: () => orb(0, 0, movil ? DIST / 1.75 : DIST, 0, 0, { oy: 0 }),
-    previa: q => orb(.5 + q * .15, .5, 18.5, 1.2),
-    diagnostico: q => orb(.65 + q * .1, .44, 18, 1.4),
-    propuesta: q => orb(.72 + q * .12, .4, 19, 1.3, .22),
-    implementacion: q => orb(.84 + q * .25, .42, 18.5, 1.2, .22),
-    mejora: q => orb(.5 + q * .35, .3, 13.5, .5),
-    archivo0: q => orb(.62 - q * .1, .34, 16, .2, .22),
-    archivo: () => orb(.5, .26, 12.5, .55, .25),
-    dias0: q => orb(-.62 + q * .2, .08, movil ? 21 : 19.5, .25, .23),
-    dias: () => orb(-.36 + est.plazo * .03, .05, movil ? 20.5 : 18.5, .3, .245),
-    torres0: q => orb(-.3 - q * .2, .22, 19, .2, .24),
-    torres: () => orb(mez(-.55, .25, est.plan / 2), .2, 18.5, .3, .265),
-    cotiza: () => orb(.6, .22, mez(12.5, 17, est.torre / 100), mez(-2.6, .3, est.torre / 100), .24),
+    previa: q => tel(orb(.5 + q * .15, .5, 18.5, 1.2), 1.24),
+    diagnostico: q => tel(orb(.65 + q * .1, .44, 18, 1.4), 1.24),
+    propuesta: q => tel(orb(.72 + q * .12, .4, 19, 1.3, .22), 1.1, .012),
+    implementacion: q => tel(orb(.84 + q * .25, .42, 18.5, 1.2, .22), 1.13, .005),
+    mejora: q => tel(orb(.5 + q * .35, .3, 13.5, .5), 1.32),
+    archivo0: q => tel(orb(.62 - q * .1, .34, 16, .2, .22), 1.18),
+    archivo: () => tel(orb(.5, .26, 12.5, .55, .25), 1.3, .01),
+    dias0: q => tel(orb(-.62 + q * .2, .08, movil ? 21 : 19.5, .25, .23), 1.18),
+    dias: () => tel(orb(-.36 + est.plazo * .03, .05, movil ? 20.5 : 18.5, .3, .245), 1.2),
+    torres0: q => tel(orb(-.3 - q * .2, .22, 19, .2, .24), 1.24, .02),
+    torres: () => tel(orb(mez(-.55, .25, est.plan / 2), .2, 18.5, .3, .265), 1.27, .028),
+    cotiza: () => tel(orb(.6, .22, mez(12.5, 17, est.torre / 100), mez(-2.6, .3, est.torre / 100), .24), 1.08, .018),
     cierre(q) { const e = movil ? .23 : .6; return orb(0, 0, movil ? DIST / 1.75 : DIST, 0, .262, { oy: movil ? .23 + est.sube : .035, logo: { x: 0, y: -.05, z: mez(-22, 0, suave(q * 1.7)), ry: est.px * .25 + sin(est.t * .4) * .06, rx: est.py * .12, s: e } }); },
   };
 
