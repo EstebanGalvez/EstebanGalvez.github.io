@@ -48,7 +48,49 @@ $('#form').addEventListener('submit', ev => {
   const t = encodeURIComponent(l.join('\n'));
   if (ev.submitter?.value === 'mail') location.href = `mailto:${CORREO}?subject=${encodeURIComponent('Solicitud de cotización VIGÍA')}&body=${t}`;
   else window.open(`https://wa.me/${TEL}?text=${t}`, '_blank', 'noopener');
+  avisa('solicitud-enviada', 'Solicitud enviada');
 });
+
+/* ---------- Pliegues: en teléfono los bloques largos parten cerrados ---------- */
+const pliegues = $$('.pliega'), chico = matchMedia('(max-width:820px)');
+const plegar = (b, si) => { b.setAttribute('aria-expanded', si); document.getElementById(b.getAttribute('aria-controls')).classList.toggle('cerrado', !si); };
+const acomodar = () => pliegues.forEach(b => { b.disabled = !chico.matches; plegar(b, !chico.matches); });
+pliegues.forEach(b => b.onclick = () => {
+  const si = b.getAttribute('aria-expanded') !== 'true', y0 = b.getBoundingClientRect().top;
+  if (si && b.dataset.grupo) pliegues.forEach(o => o !== b && o.dataset.grupo === b.dataset.grupo && plegar(o, false));
+  plegar(b, si); scrollBy({ top: b.getBoundingClientRect().top - y0, behavior: 'instant' });       // lo que se tocó no se mueve de su lugar
+});
+chico.addEventListener('change', () => { acomodar(); medir(); }); acomodar();
+
+/* ---------- Prueba de fiscalización ---------- */
+const avisa = (n, t) => dispatchEvent(new CustomEvent('vigia:medir', { detail: [n, t] }));
+const BASE = {
+  miper: ['Matriz de riesgos vigente', 'DS 44, art. 7', 'Matriz IPER / MIPER'],
+  programa: ['Programa de trabajo preventivo', 'DS 44, art. 8', 'Programa anual de prevención'],
+  irl: ['Información de riesgos a cada persona', 'DS 44, art. 15', 'IRL / ODI personalizada'],
+  karin: ['Protocolo Ley Karin conocido por el equipo', 'Ley 21.643', 'Implementación Ley Karin'] };
+const DOTA = ['1 a 9', '10 a 25', '26 a 100', 'más de 100'], EXIGE = ['aplica la gestión simplificada del DS 44.', 'aplica la gestión simplificada y se elige un Delegado de Seguridad y Salud, si no funciona un Comité Paritario.', 'también corresponde un Comité Paritario en cada lugar con más de 25.', 'también corresponden un Comité Paritario y un Departamento de Prevención de Riesgos.'];
+const qs = $$('.q'), placas = $$('#placas i'), resp = {}; let qi = 0;
+const aLaVista = () => { const y = $('#quiz').getBoundingClientRect().top; if (y < 60) scrollBy({ top: y - 84, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'instant' : 'smooth' }); };       // la pregunta nueva siempre se lee completa
+function verPregunta(n, foco = true) {
+  qi = n; const fin = n >= qs.length;
+  qs.forEach((q, i) => q.hidden = i !== n); $('#q-fin').hidden = !fin; const at = $('#q-atras'); at.hidden = !n; at.textContent = fin ? 'Repetir la prueba' : 'Volver';
+  placas.forEach((x, i) => { x.className = i < n ? 'lista' : i === n ? 'ahora' : ''; });
+  if (!fin) { $('#q-paso').textContent = `Pregunta ${n + 1} de ${qs.length}`; $$('button', qs[n]).forEach(b => b.setAttribute('aria-pressed', resp[qs[n].dataset.q] === b.dataset.v)); if (foco) { $('h3', qs[n]).focus({ preventScroll: true }); aLaVista(); } return; }
+  const falta = Object.keys(BASE).filter(k => resp[k] !== 'si'), ok = 4 - falta.length, d = +resp.dotacion;
+  $('#q-tit').textContent = !falta.length ? 'Tienes los cuatro básicos. Ahora importa poder demostrarlo.' : ok ? `Tienes ${ok} de 4 básicos. Esto es lo que falta asegurar:` : 'Hay que partir por los cuatro básicos:';
+  $('#q-falta').replaceChildren(...falta.map(k => { const li = document.createElement('li'), a = document.createElement('b'), c = document.createElement('span'); a.textContent = BASE[k][0]; c.textContent = BASE[k][1]; li.append(a, c); return li; }));
+  $('#q-dot').textContent = `Con ${DOTA[d]} personas, ${EXIGE[d]}`;
+  $('#q-suma').hidden = !falta.length; $('#q-paso').textContent = '';
+  const l = ['Hola Esteban, hice la prueba de fiscalización en la página de VIGÍA.', 'Trabajadores: ' + DOTA[d], ''];
+  Object.keys(BASE).forEach(k => l.push(`- ${BASE[k][0]}: ${{ si: 'sí', no: 'no', nose: 'no estoy seguro' }[resp[k]]}`)); l.push('', 'Quiero que me orientes sobre cómo seguir.');
+  $('#q-wa').href = `https://wa.me/${TEL}?text=${encodeURIComponent(l.join('\n'))}`;
+  if (foco) { $('#q-tit').focus({ preventScroll: true }); aLaVista(); } avisa('prueba-terminada', `Prueba: ${ok} de 4`);
+}
+qs.forEach((q, i) => $$('button', q).forEach(b => b.onclick = () => { if (!i && !('dotacion' in resp)) avisa('prueba-iniciada', 'Prueba iniciada'); resp[q.dataset.q] = b.dataset.v; verPregunta(i + 1); }));
+$('#q-atras').onclick = () => verPregunta(qi >= qs.length ? 0 : qi - 1);
+$('#q-suma').onclick = () => { Object.keys(BASE).filter(k => resp[k] !== 'si').forEach(k => servicios.set(BASE[k][2], +$(`.agregar[data-servicio="${BASE[k][2]}"]`).dataset.valor)); const f = $('#form').dotacion; if (!f.value) f.value = DOTA[+resp.dotacion]; pintarSolicitud(); irA('#contacto'); };
+verPregunta(0, false);
 
 /* ---------- Menú ---------- */
 const bot = $('.menu-b'), menu = $('#menu');
@@ -79,7 +121,8 @@ const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting
 $$('.rev').forEach(e => io.observe(e));
 
 /* ---------- Medidas y línea de tiempo ---------- */
-let vh = innerHeight, pasos = [], claros = [], movil = false, fichasY = [], plazosY = [], planesY = [], muesca = 0, secs = [];
+const fichas = $$('.ficha');
+let vh = innerHeight, pasos = [], claros = [], movil = false, fichasY = [], fichasI = [0], plazosY = [], planesY = [], muesca = 0, secs = [];
 const abs = e => { const r = e.getBoundingClientRect(); return [r.top + scrollY, r.bottom + scrollY]; };
 const centros = s => $$(s).map(e => { const [a, b] = abs(e); return (a + b) / 2; });
 let escena = null;
@@ -87,10 +130,12 @@ function medir() {
   vh = innerHeight; movil = innerWidth <= 820; muesca = innerWidth * (movil ? .14 : .09);
   pasos = $$('[data-form]').map(e => { const [a, b] = abs(e); if (e.dataset.form === 'cierre') return { f: 'cierre', ini: a, fin: a + vh * .5 };       // completo justo cuando la sección queda en pantalla
     if (e.dataset.form === 'marco') return { f: 'marco', ini: a - vh * .5, fin: b - vh * .5 };
-    const m = Math.min(.34 * vh, .28 * (b - a)); return { f: e.dataset.form, ini: a + m, fin: b - m }; });
+    const m = Math.min(.34 * vh, .28 * (b - a)), baja = movil && e.closest('#metodo,#karin,#servicios,#planes') ? vh * .2 : 0;       // en teléfono se lee en la mitad inferior
+    return { f: e.dataset.form, ini: a + m - baja, fin: b - m - baja }; });
   for (let i = 1; i < pasos.length; i++) if (pasos[i].ini <= pasos[i - 1].fin) pasos[i].ini = pasos[i - 1].fin + 1;
   claros = $$('[data-tono]').map(e => [...abs(e), e.dataset.tono]);
-  fichasY = centros('.ficha'); plazosY = centros('.plazo'); planesY = centros('.plan');
+  const pts = $$('.familia').flatMap(f => { const l = $$('.ficha', f), i0 = fichas.indexOf(l[0]), h = $('.pliega', f); return $('ul', f).classList.contains('cerrado') ? [[(abs(h)[0] + abs(h)[1]) / 2, i0]] : l.map((e, j) => [(abs(e)[0] + abs(e)[1]) / 2, i0 + j]); });
+  fichasY = pts.map(p => p[0]); fichasI = pts.map(p => p[1]); plazosY = centros('.plazo'); planesY = centros('.plan');
   secs = $$('nav a').map(a => [a, abs($(a.getAttribute('href')))]); secs[0][1][1] = secs[1][1][0];       // Nosotros incluye a Esteban
   zona = [abs(metodo)[0], abs(detalle)[0] + vh * .6]; raiz.style.setProperty('--hor', Math.round(canvas.clientHeight * .44) + 'px');
   if (escena) { escena.est.libre = inicioT.offsetTop; escena.medir(); }
@@ -106,7 +151,7 @@ function barra() {
   const m = scrollY + vh * .5; secs.forEach(([a, [t, f]]) => m >= t && m < f ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current'));
 }
 
-const lineas = $$('[data-lineas] p'), pr = $$('.promesa span'), inicio = $('.inicio'), inicioT = $('.inicio-t'), caos = $('.caos'), muro = $('.muro'), fichas = $$('.ficha'), plazos = $$('.plazo'), haces = $$('.haz');
+const lineas = $$('[data-lineas] p'), pr = $$('.promesa span'), inicio = $('.inicio'), inicioT = $('.inicio-t'), caos = $('.caos'), muro = $('.muro'), plazos = $$('.plazo'), haces = $$('.haz');
 const avance = e => { const r = e.getBoundingClientRect(); return lim(-r.top / (r.height - vh)); };
 const ver = (e, o, y) => { e.style.opacity = o; e.style.transform = calma.matches ? '' : `translate3d(0,${y}px,0)`; e.style.visibility = o < .01 ? 'hidden' : ''; };
 const V = [[-1, .88]];
@@ -121,8 +166,9 @@ function lecturas() {
   const y = scrollY + vh * (movil ? .66 : .5);
   const f = indice(fichasY, y), p = indice(plazosY, y), l = indice(planesY, y);
   const marca = (es, i) => es.forEach((e, j) => e.classList.toggle('activa', j === i));
-  marca(fichas, Math.round(f)); marca(plazos, Math.round(p));
-  return { f: reposo(f), p: reposo(p), l: reposo(l) };
+  marca(fichas, fichasI[Math.round(f)]); marca(plazos, Math.round(p));
+  const rf = reposo(f), i0 = Math.floor(rf), a0 = fichasI[i0], a1 = fichasI[i0 + 1] ?? a0;       // con una familia cerrada el archivo salta directo a su primera ficha
+  return { f: a0 + (a1 - a0) * (rf - i0), p: reposo(p), l: reposo(l) };
 }
 
 // Teléfono: desde el método hasta los planes el 3D va delante y un velo disuelve el texto antes de que lo toque
@@ -167,6 +213,7 @@ async function iniciar() {
   medir(); textos(); L = lecturas(); barra(); pintarSolicitud();
   try { const { crearEscena } = await import('./escena.js?v=8'); escena = crearEscena(canvas); medir(); Object.assign(escena.est, { ficha: L.f, plazo: L.p, plan: L.l }); sy = scrollY; requestAnimationFrame(cuadro); raiz.classList.add('gl'); }
   catch (err) { console.warn('VIGÍA: sin WebGL, se muestra la versión estática.', err); raiz.classList.add('sin-gl'); canvas.remove(); lineas.concat(pr, inicioT).forEach(e => e.removeAttribute('style')); medir(); }
+  if (location.hash.length > 1 && $(location.hash)?.matches('main section')) { const d = $(location.hash); scrollTo({ top: d.getBoundingClientRect().top + scrollY + (d.dataset.tono ? muesca * .8 : 0), behavior: 'instant' }); }       // llegada desde las guías
   let r; new ResizeObserver(() => { clearTimeout(r); r = setTimeout(() => { medir(); textos(); L = lecturas(); barra(); }, 120); }).observe(document.body);
   canvas.addEventListener?.('webglcontextlost', e => { e.preventDefault(); location.reload(); }, { once: true });
 }
