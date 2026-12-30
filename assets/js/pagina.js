@@ -1,0 +1,154 @@
+// Scroll, textos, tarifario y solicitud de cotización de VIGÍA
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const raiz = document.documentElement, lim = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const suave = x => { x = lim(x); return x * x * (3 - 2 * x); };
+const calma = matchMedia('(prefers-reduced-motion: reduce)');
+
+/* ---------- Solicitud ---------- */
+const TEL = '56953766691', CORREO = 'e.galvezureta@gmail.com';
+const pesos = n => '$' + Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+const servicios = new Map(); let plan = null;
+
+function pintarSolicitud() {
+  const n = servicios.size + (plan ? 1 : 0), c = $('#cuenta');
+  c.hidden = !n; c.textContent = n; $('#sel').hidden = !n;
+  $$('.agregar').forEach(b => { const si = servicios.has(b.dataset.servicio); b.setAttribute('aria-pressed', si); $('.ag-txt', b).textContent = si ? 'Agregado' : 'Agregar'; b.closest('.ficha').classList.toggle('puesta', si); });
+  $$('.elegir').forEach(b => { const si = plan?.nombre === b.dataset.plan; b.setAttribute('aria-pressed', si); b.textContent = (si ? 'Elegido: ' : 'Elegir ') + b.dataset.plan.replace('VIGÍA ', ''); });
+  const ul = $('#sel-l'); ul.replaceChildren();
+  const fila = (t, v, quitar) => { const li = document.createElement('li'), a = document.createElement('span'), b = document.createElement('span'), x = document.createElement('button');
+    a.textContent = t; b.textContent = v; x.type = 'button'; x.textContent = '×'; x.setAttribute('aria-label', 'Quitar ' + t); x.onclick = () => { quitar(); pintarSolicitud(); $('#sel-l button, #form input')?.focus({ preventScroll: true }); }; li.append(a, b, x); ul.append(li); };
+  if (plan) fila(plan.nombre, 'desde ' + pesos(plan.valor) + ' / mes', () => plan = null);
+  servicios.forEach((v, k) => fila(k, 'desde ' + pesos(v), () => servicios.delete(k)));
+  const suma = [...servicios.values()].reduce((a, b) => a + b, 0);
+  $('#sel-t').textContent = (suma ? `Servicios desde ${pesos(suma)}. ` : '') + 'Valores referenciales netos, sujetos a evaluación.';
+}
+$$('.agregar').forEach(b => b.onclick = () => { const k = b.dataset.servicio; servicios.has(k) ? servicios.delete(k) : servicios.set(k, +b.dataset.valor); pintarSolicitud(); });
+$$('.elegir').forEach(b => b.onclick = () => { plan = plan?.nombre === b.dataset.plan ? null : { nombre: b.dataset.plan, valor: +b.dataset.valor }; pintarSolicitud(); });
+
+/* Tarifario mensual oficial: dotación x visitas */
+const MENSUAL = [[230, 320, 480], [250, 350, 520], [320, 400, 580], [360, 470, 720], [550, 750, 1000]];
+const VIS = ['1 visita', '2 visitas', '4 visitas'], DOT = ['1 a 10', '11 a 30', '31 a 60', '61 a 99', '100 o más'];
+const elegido = n => +$(`input[name=${n}]:checked`).value;
+let torre = 35;
+function calcular() { const d = elegido('dot'), v = elegido('vis'), p = MENSUAL[d][v] * 1000; torre = p / 10000; $('#calc-v').textContent = pesos(p); $('#calc-pre').textContent = d === 4 ? 'Desde' : 'Referencia'; return { d, v, p }; }
+$$('.calc input').forEach(i => i.onchange = calcular);
+$('#calc-b').onclick = () => { const { d, v, p } = calcular(); plan = { nombre: `Asesoría mensual, ${DOT[d]} trabajadores, ${VIS[v]}`, valor: p }; pintarSolicitud(); $('#form').scrollIntoView({ block: 'start' }); };
+calcular();
+
+$('#form').addEventListener('submit', ev => {
+  ev.preventDefault(); const f = ev.target, d = new FormData(f), nombre = (d.get('nombre') || '').trim();
+  const malo = !nombre; f.nombre.setAttribute('aria-invalid', malo); $('#error').textContent = malo ? 'Escribe tu nombre para saber a quién responder.' : '';
+  if (malo) return f.nombre.focus();
+  const l = [`Hola Esteban, soy ${nombre}${d.get('empresa') ? ' de ' + d.get('empresa') : ''}. Quiero cotizar con VIGÍA.`];
+  if (d.get('rubro')) l.push('Rubro: ' + d.get('rubro'));
+  if (d.get('dotacion')) l.push('Trabajadores: ' + d.get('dotacion'));
+  if (plan) l.push(`Plan: ${plan.nombre} (desde ${pesos(plan.valor)} / mes)`);
+  if (servicios.size) l.push('Servicios:', ...[...servicios.keys()].map(s => '- ' + s));
+  if (d.get('mensaje')) l.push('', d.get('mensaje'));
+  const t = encodeURIComponent(l.join('\n'));
+  if (ev.submitter?.value === 'mail') location.href = `mailto:${CORREO}?subject=${encodeURIComponent('Solicitud de cotización VIGÍA')}&body=${t}`;
+  else window.open(`https://wa.me/${TEL}?text=${t}`, '_blank', 'noopener');
+});
+
+/* ---------- Menú ---------- */
+const bot = $('.menu-b'), menu = $('#menu');
+const abrir = si => { bot.setAttribute('aria-expanded', si); menu.classList.toggle('abierto', si); raiz.style.overflow = si ? 'hidden' : ''; barra(); };
+bot.onclick = () => abrir(bot.getAttribute('aria-expanded') !== 'true');
+menu.addEventListener('click', e => e.target.closest('a') && abrir(false));
+addEventListener('keydown', e => { if (e.key === 'Escape' && menu.classList.contains('abierto')) { abrir(false); bot.focus(); } });
+
+/* ---------- Entradas ---------- */
+const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('ya'); io.unobserve(e.target); } }), { rootMargin: '0px 0px -10% 0px' });
+$$('.rev').forEach(e => io.observe(e));
+
+/* ---------- Medidas y línea de tiempo ---------- */
+let vh = innerHeight, pasos = [], claros = [], movil = false, fichasY = [], plazosY = [], planesY = [], muesca = 0, secs = [];
+const abs = e => { const r = e.getBoundingClientRect(); return [r.top + scrollY, r.bottom + scrollY]; };
+const centros = s => $$(s).map(e => { const [a, b] = abs(e); return (a + b) / 2; });
+let escena = null;
+function medir() {
+  vh = innerHeight; movil = innerWidth <= 820; muesca = innerWidth * (movil ? .14 : .09);
+  pasos = $$('[data-form]').map(e => { const [a, b] = abs(e), m = Math.min(.34 * vh, .28 * (b - a)); return { f: e.dataset.form, ini: a + m, fin: b - m }; });
+  for (let i = 1; i < pasos.length; i++) if (pasos[i].ini <= pasos[i - 1].fin) pasos[i].ini = pasos[i - 1].fin + 1;
+  claros = $$('[data-tono]').map(e => [...abs(e), e.dataset.tono]);
+  fichasY = centros('.ficha'); plazosY = centros('.plazo'); planesY = centros('.plan');
+  secs = $$('nav a').map(a => [a, abs($(a.getAttribute('href')))]);
+  escena?.medir();
+}
+// Índice continuo del elemento que cruza la línea de lectura
+const indice = (ys, y) => { if (y <= ys[0]) return 0; for (let i = 1; i < ys.length; i++) if (y < ys[i]) return i - 1 + (y - ys[i - 1]) / (ys[i] - ys[i - 1]); return ys.length - 1; };
+const reposo = x => { const f = Math.floor(x); return f + suave((x - f - .25) / .5); };          // descansa sobre cada elemento
+
+function barra() {
+  const y = scrollY + 36, c = claros.find(([a, b, t]) => t !== 'oscuro' && y > a + muesca * .4 && y < b - muesca * .5), b = $('#barra'), abierto = menu.classList.contains('abierto');
+  b.classList.toggle('tono-claro', !!c && !abierto); b.classList.toggle('tono-blanco', c?.[2] === 'blanco' && !abierto);
+  b.classList.toggle('solida', abierto || scrollY > (claros[0]?.[0] ?? 1e9));
+  const m = scrollY + vh * .5; secs.forEach(([a, [t, f]]) => m >= t && m < f ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current'));
+}
+
+const lineas = $$('[data-lineas] p'), pr = $$('.promesa span'), inicio = $('.inicio'), inicioT = $('.inicio-t'), caos = $('.caos'), muro = $('.muro'), fichas = $$('.ficha'), plazos = $$('.plazo'), haces = $$('.haz');
+const avance = e => { const r = e.getBoundingClientRect(); return lim(-r.top / (r.height - vh)); };
+const ver = (e, o, y) => { e.style.opacity = o; e.style.transform = calma.matches ? '' : `translate3d(0,${y}px,0)`; e.style.visibility = o < .01 ? 'hidden' : ''; };
+const V = [[-1, .25], [.31, .6], [.72, 2]];
+function textos() {
+  if (raiz.classList.contains('sin-gl')) return;
+  const h = avance(inicio), hs = suave((h - .1) / .22); ver(inicioT, 1 - hs, -hs * 90);
+  const p = avance(caos); lineas.forEach((e, i) => { const [a, b] = V[i], en = suave((p - a) / .07), sa = suave((p - b) / .07); ver(e, en * (1 - sa), (1 - en) * 60 - sa * 60); });
+  const q = avance(muro), a = suave(q / .08), b = suave((q - .36) / .1), c = suave((q - .5) / .12);
+  ver(pr[0], a * (1 - b), (1 - a) * 80 - b * 80); ver(pr[1], c, (1 - c) * 80);
+}
+function lecturas() {
+  const y = scrollY + vh * (movil ? .66 : .5);
+  const f = indice(fichasY, y), p = indice(plazosY, y), l = indice(planesY, y);
+  const marca = (es, i) => es.forEach((e, j) => e.classList.toggle('activa', j === i));
+  marca(fichas, Math.round(f)); marca(plazos, Math.round(p));
+  return { f: reposo(f), p: reposo(p), l: reposo(l) };
+}
+
+// Teléfono: la escena se ve por una ventana superior, recortada donde termina su sección
+const marcos = $$('.archivo, .calendario, .plan-lista, .calc'), suben = $$('.paso-c > *, .intro > *'), formulario = $('#form');
+let fondo = -1;
+function ventana() {
+  let b = -1;
+  if (movil) marcos.forEach(m => { const r = m.getBoundingClientRect(); if (r.top < vh * .5 && r.bottom > 0) b = Math.max(b, Math.min(r.bottom, vh * .46)); });
+  if (b !== fondo) { fondo = b; raiz.classList.toggle('ventana', b >= 0); canvas.style.clipPath = b >= 0 ? `inset(0 0 ${Math.max(0, canvas.clientHeight - b)}px 0)` : ''; }
+}
+function despejar() {
+  suben.forEach(e => { if (!movil) { if (e.style.opacity) e.style.opacity = ''; return; } const r = e.getBoundingClientRect(); if (r.bottom > -vh && r.top < vh) e.style.opacity = lim((r.bottom - vh * .44) / (vh * .08)); });
+}
+
+/* ---------- Bucle ---------- */
+let sy = scrollY, antes = 0, px = 0, py = 0, mx = 0, my = 0, L = { f: 0, p: 0, l: 0 }, pedir = false;
+addEventListener('scroll', () => { if (!pedir) { pedir = true; requestAnimationFrame(() => { pedir = false; textos(); despejar(); ventana(); L = lecturas(); barra(); }); } }, { passive: true });
+if (matchMedia('(hover:hover) and (pointer:fine)').matches) addEventListener('pointermove', e => { mx = e.clientX / innerWidth * 2 - 1; my = e.clientY / innerHeight * 2 - 1; }, { passive: true });
+
+function cuadro(t) {
+  requestAnimationFrame(cuadro);
+  const dt = Math.min(.05, (t - antes) / 1000); antes = t;
+  const quieto = calma.matches, k9 = quieto ? 1 : 1 - Math.exp(-dt * 8), k3 = 1 - Math.exp(-dt * 3.5), e = escena.est;
+  sy += (scrollY - sy) * (Math.abs(scrollY - sy) > vh * 4 ? 1 : k9);
+  if (claros.some(([a, b, m]) => scrollY > a + (m !== 'oscuro' ? muesca : 0) && scrollY + vh < b - (m !== 'oscuro' ? muesca : 0)) && Math.abs(scrollY - sy) < vh) { haces.forEach(h => h.style.opacity = 0); return; }
+  if (!quieto) { e.t += dt; px += (mx - px) * k3; py += (my - py) * k3; e.px = px; e.py = py; }
+  e.ficha += (L.f - e.ficha) * k9; e.plazo += (L.p - e.plazo) * k9; e.plan += (L.l - e.plan) * k9; e.torre += (torre - e.torre) * (quieto ? 1 : 1 - Math.exp(-dt * 5));
+  e.sube = movil ? lim((vh * .72 - formulario.getBoundingClientRect().top) / vh, 0, 1.5) : 0;
+  const c = sy + vh / 2; let i = 0; while (i < pasos.length - 1 && c > pasos[i + 1].ini) i++;
+  const A = pasos[i], B = pasos[Math.min(i + 1, pasos.length - 1)], q = lim((c - A.ini) / (A.fin - A.ini));
+  let k = A === B ? 0 : lim((c - A.fin) / (B.ini - A.fin));
+  if (quieto) { canvas.style.opacity = k > 0 && k < 1 ? Math.abs(k - .5) * 2 : 1; k = k < .5 ? 0 : 1; }
+  escena.pintar(A.f, quieto && A.f === 'logo' ? 0 : q, B.f, 0, k);
+  ventana();
+  const enCaos = A.f === 'caos' && k < .05 && q < .7, ps = enCaos ? escena.peligros(q) : null;
+  haces.forEach((h, j) => { if (!ps || (movil && j !== 0 && j !== 2 && j !== 6)) { h.style.opacity = 0; return; } const [x, y, o] = ps[j], ancho = h.offsetWidth, der = x + 40 + ancho < innerWidth;
+    const sep = movil ? 14 : 34; h.classList.toggle('izq', !der);
+    h.style.opacity = o; h.style.transform = `translate(${der ? x + sep : x - sep - ancho}px,${y}px)`; });
+}
+
+const canvas = $('#escena');
+async function iniciar() {
+  medir(); textos(); L = lecturas(); barra(); pintarSolicitud();
+  try { const { crearEscena } = await import('./escena.js'); escena = crearEscena(canvas); medir(); Object.assign(escena.est, { ficha: L.f, plazo: L.p, plan: L.l }); sy = scrollY; requestAnimationFrame(cuadro); raiz.classList.add('gl'); }
+  catch (err) { console.warn('VIGÍA: sin WebGL, se muestra la versión estática.', err); raiz.classList.add('sin-gl'); canvas.remove(); lineas.concat(pr, inicioT).forEach(e => e.removeAttribute('style')); medir(); }
+  let r; new ResizeObserver(() => { clearTimeout(r); r = setTimeout(() => { medir(); textos(); L = lecturas(); barra(); }, 120); }).observe(document.body);
+  canvas.addEventListener?.('webglcontextlost', e => { e.preventDefault(); location.reload(); }, { once: true });
+}
+iniciar();

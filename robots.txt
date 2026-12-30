@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://estebangalvez.github.io/sitemap.xml
