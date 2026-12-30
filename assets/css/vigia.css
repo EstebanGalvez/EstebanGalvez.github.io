@@ -262,8 +262,6 @@ address{display:flex;flex-wrap:wrap;gap:.4rem 2rem;font-style:normal}
 address a{padding:.4rem 0}
 footer p{color:var(--tinta2);width:100%}
 
-@media(max-width:820px) and (max-height:740px){.retrato-m{width:34svh;margin-top:3vh}.asesor-c{gap:1.7rem;padding-bottom:3.5rem}.asesor h2{font-size:2.2rem}}
-
 /* WhatsApp flotante */
 .wa{position:fixed;right:calc(1.6rem + env(safe-area-inset-right));bottom:calc(1.6rem + env(safe-area-inset-bottom));z-index:8;display:grid;place-items:center;width:3.9rem;height:3.9rem;border-radius:50%;background:#25D366;box-shadow:0 6px 18px rgba(11,11,16,.35);transition:transform .2s var(--sale),background-color .16s,opacity .2s}
 .wa:active{transform:scale(.95)}
@@ -331,6 +329,8 @@ footer p{color:var(--tinta2);width:100%}
   address{flex-direction:column}
   .haz{font-size:.84rem}.haz::before{display:none}
 }
+
+@media(max-width:820px) and (max-height:740px){.retrato-m{width:34svh;margin-top:3vh}.asesor-c{gap:1.7rem;padding-bottom:3.5rem}.asesor h2{font-size:2.2rem}}
 
 .sin-gl .inicio{height:100vh}.sin-gl .paso,.sin-gl .intro,.sin-gl .plan,.sin-gl .calc,.sin-gl .plazo{height:auto;min-height:0;padding-top:4rem;padding-bottom:4rem}.sin-gl .paso-c{position:static;height:auto;padding-bottom:0}.sin-gl .archivo::before,.sin-gl .calendario::before,.sin-gl .plan-lista::before,.sin-gl .calc::before{display:none}.sin-gl .caos,.sin-gl .muro{height:auto}.sin-gl .caos .fijo,.sin-gl .muro .fijo{position:static;height:auto;padding:5rem var(--margen)}.sin-gl .lineas p{position:static;opacity:1;margin:0 0 2rem;text-align:left}.sin-gl .promesa span{grid-area:auto;opacity:1}
 @media(prefers-reduced-motion:reduce){
