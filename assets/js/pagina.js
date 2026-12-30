@@ -32,7 +32,7 @@ const elegido = n => +$(`input[name=${n}]:checked`).value;
 let torre = 35;
 function calcular() { const d = elegido('dot'), v = elegido('vis'), p = MENSUAL[d][v] * 1000; torre = p / 10000; $('#calc-v').textContent = pesos(p); $('#calc-pre').textContent = d === 4 ? 'Desde' : 'Referencia'; return { d, v, p }; }
 $$('.calc input').forEach(i => i.onchange = calcular);
-$('#calc-b').onclick = () => { const { d, v, p } = calcular(); plan = { nombre: `Asesoría mensual, ${DOT[d]} trabajadores, ${VIS[v]}`, valor: p }; pintarSolicitud(); $('#form').scrollIntoView({ block: 'start' }); };
+$('#calc-b').onclick = () => { const { d, v, p } = calcular(); plan = { nombre: `Asesoría mensual, ${DOT[d]} trabajadores, ${VIS[v]}`, valor: p }; pintarSolicitud(); irA('#contacto'); };
 calcular();
 
 $('#form').addEventListener('submit', ev => {
@@ -57,6 +57,23 @@ bot.onclick = () => abrir(bot.getAttribute('aria-expanded') !== 'true');
 menu.addEventListener('click', e => e.target.closest('a') && abrir(false));
 addEventListener('keydown', e => { if (e.key === 'Escape' && menu.classList.contains('abierto')) { abrir(false); bot.focus(); } });
 
+/* ---------- Saltos: un telón en V cubre el trayecto y deja la sección bien encuadrada ---------- */
+const telon = $('#telon'); let saltando = false;
+async function irA(id) {
+  const d = $(id); if (!d || saltando) return;
+  const meta = () => d.getBoundingClientRect().top + scrollY + (d.dataset.tono ? muesca * .8 : 0), y0 = meta(), lejos = Math.abs(y0 - scrollY) > vh * 1.5;
+  const llegar = () => { scrollTo({ top: meta(), behavior: lejos ? 'instant' : 'smooth' }); history.replaceState(null, '', id); d.tabIndex = -1; d.focus({ preventScroll: true }); };
+  if (!lejos || calma.matches || !telon.animate) return llegar();
+  saltando = true; telon.style.visibility = 'visible';
+  const V0 = 'polygon(0 100%,50% 130%,100% 100%,100% 130%,50% 160%,0 130%)', V1 = 'polygon(0 -30%,50% 0%,100% -30%,100% 130%,50% 160%,0 130%)', V2 = 'polygon(0 -30%,50% 0%,100% -30%,100% -30%,50% 0%,0 -30%)';
+  const op = { easing: 'cubic-bezier(.77,0,.18,1)', fill: 'forwards' };
+  await telon.animate([{ clipPath: V0 }, { clipPath: V1 }], { ...op, duration: 380 }).finished;
+  llegar(); await new Promise(r => setTimeout(r, 90)); llegar();
+  await telon.animate([{ clipPath: V1 }, { clipPath: V2 }], { ...op, duration: 460 }).finished;
+  telon.getAnimations().forEach(a => a.cancel()); telon.style.visibility = ''; saltando = false;
+}
+document.addEventListener('click', e => { const a = e.target.closest('a[href^="#"]'); if (!a || a.classList.contains('saltar') || e.ctrlKey || e.metaKey || e.shiftKey || e.button) return; e.preventDefault(); irA(a.getAttribute('href')); });
+
 /* ---------- Entradas ---------- */
 const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('ya'); io.unobserve(e.target); } }), { rootMargin: '0px 0px -10% 0px' });
 $$('.rev').forEach(e => io.observe(e));
@@ -68,7 +85,8 @@ const centros = s => $$(s).map(e => { const [a, b] = abs(e); return (a + b) / 2;
 let escena = null;
 function medir() {
   vh = innerHeight; movil = innerWidth <= 820; muesca = innerWidth * (movil ? .14 : .09);
-  pasos = $$('[data-form]').map(e => { const [a, b] = abs(e), m = Math.min(.34 * vh, .28 * (b - a)); return { f: e.dataset.form, ini: a + m, fin: b - m }; });
+  pasos = $$('[data-form]').map(e => { const [a, b] = abs(e); if (e.dataset.form === 'cierre') return { f: 'cierre', ini: a, fin: a + vh * .5 };       // completo justo cuando la sección queda en pantalla
+    const m = Math.min(.34 * vh, .28 * (b - a)); return { f: e.dataset.form, ini: a + m, fin: b - m }; });
   for (let i = 1; i < pasos.length; i++) if (pasos[i].ini <= pasos[i - 1].fin) pasos[i].ini = pasos[i - 1].fin + 1;
   claros = $$('[data-tono]').map(e => [...abs(e), e.dataset.tono]);
   fichasY = centros('.ficha'); plazosY = centros('.plazo'); planesY = centros('.plan');
@@ -89,7 +107,7 @@ function barra() {
 const lineas = $$('[data-lineas] p'), pr = $$('.promesa span'), inicio = $('.inicio'), inicioT = $('.inicio-t'), caos = $('.caos'), muro = $('.muro'), fichas = $$('.ficha'), plazos = $$('.plazo'), haces = $$('.haz');
 const avance = e => { const r = e.getBoundingClientRect(); return lim(-r.top / (r.height - vh)); };
 const ver = (e, o, y) => { e.style.opacity = o; e.style.transform = calma.matches ? '' : `translate3d(0,${y}px,0)`; e.style.visibility = o < .01 ? 'hidden' : ''; };
-const V = [[-1, .25], [.31, .6], [.72, 2]];
+const V = [[-1, .88]];
 function textos() {
   if (raiz.classList.contains('sin-gl')) return;
   const h = avance(inicio), hs = suave((h - .1) / .22); ver(inicioT, 1 - hs, -hs * 90);
@@ -106,11 +124,11 @@ function lecturas() {
 }
 
 // Teléfono: la escena se ve por una ventana superior, recortada donde termina su sección
-const marcos = $$('.archivo, .calendario, .plan-lista, .calc'), suben = $$('.paso-c > *, .intro > *'), formulario = $('#form');
+const marcos = $$('.archivo, .calendario, .plan-lista, .calc'), suben = $$('.paso-c > *, .intro > *'), cierre = $('#contacto');
 let fondo = -1;
 function ventana() {
   let b = -1;
-  if (movil) marcos.forEach(m => { const r = m.getBoundingClientRect(); if (r.top < vh * .5 && r.bottom > 0) b = Math.max(b, Math.min(r.bottom, vh * .46)); });
+  if (movil) marcos.forEach(m => { const r = m.getBoundingClientRect(); if (r.top < vh * .5 && r.bottom > (m.classList.contains('archivo') ? vh * .46 : 0)) b = Math.max(b, Math.min(r.bottom, vh * .46)); });
   if (b !== fondo) { fondo = b; raiz.classList.toggle('ventana', b >= 0); canvas.style.clipPath = b >= 0 ? `inset(0 0 ${Math.max(0, canvas.clientHeight - b)}px 0)` : ''; }
 }
 function despejar() {
@@ -130,16 +148,17 @@ function cuadro(t) {
   if (claros.some(([a, b, m]) => scrollY > a + (m !== 'oscuro' ? muesca : 0) && scrollY + vh < b - (m !== 'oscuro' ? muesca : 0)) && Math.abs(scrollY - sy) < vh) { haces.forEach(h => h.style.opacity = 0); return; }
   if (!quieto) { e.t += dt; px += (mx - px) * k3; py += (my - py) * k3; e.px = px; e.py = py; }
   e.ficha += (L.f - e.ficha) * k9; e.plazo += (L.p - e.plazo) * k9; e.plan += (L.l - e.plan) * k9; e.torre += (torre - e.torre) * (quieto ? 1 : 1 - Math.exp(-dt * 5));
-  e.sube = movil ? lim((vh * .72 - formulario.getBoundingClientRect().top) / vh, 0, 1.5) : 0;
+  e.sube = movil ? lim(-cierre.getBoundingClientRect().top / vh, 0, 1.5) : 0;
   const c = sy + vh / 2; let i = 0; while (i < pasos.length - 1 && c > pasos[i + 1].ini) i++;
   const A = pasos[i], B = pasos[Math.min(i + 1, pasos.length - 1)], q = lim((c - A.ini) / (A.fin - A.ini));
   let k = A === B ? 0 : lim((c - A.fin) / (B.ini - A.fin));
   if (quieto) { canvas.style.opacity = k > 0 && k < 1 ? Math.abs(k - .5) * 2 : 1; k = k < .5 ? 0 : 1; }
   escena.pintar(A.f, quieto && A.f === 'logo' ? 0 : q, B.f, 0, k);
   ventana();
-  const enCaos = A.f === 'caos' && k < .05 && q < .7, ps = enCaos ? escena.peligros(q) : null;
-  haces.forEach((h, j) => { if (!ps || (movil && j !== 0 && j !== 2 && j !== 6)) { h.style.opacity = 0; return; } const [x, y, o] = ps[j], ancho = h.offsetWidth, der = x + 40 + ancho < innerWidth;
-    const sep = movil ? 14 : 34; h.classList.toggle('izq', !der);
+  const enCaos = A.f === 'caos' && k < .02, ps = enCaos ? escena.peligros(q) : null;
+  haces.forEach((h, j) => { if (!ps || !ps[j]) { h.style.opacity = 0; return; } const [x, y, o] = ps[j], ancho = h.offsetWidth; if (movil) { h.style.opacity = o; h.style.transform = `translate(${lim(x - ancho / 2, 12, innerWidth - ancho - 12)}px,${y - 16}px)`; return; }
+    const der = x + 40 + ancho < innerWidth;
+    const sep = 34; h.classList.toggle('izq', !der);
     h.style.opacity = o; h.style.transform = `translate(${der ? x + sep : x - sep - ancho}px,${y}px)`; });
 }
 

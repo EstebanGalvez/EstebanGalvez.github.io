@@ -80,12 +80,6 @@ export function crearEscena(canvas) {
     pieza(forma([['M', 1640, 320], ['L', 1133, 1120], ['L', 1000, 880], ['C', 1150, 600, 1350, 400, 1640, 320]]), plata, .5);
     pieza(arco, morado, .1, -.12); }
 
-  // Haz de luz del vigía: una V que parte desde abajo
-  const haz = new T.Mesh(new T.PlaneGeometry(1, 1), new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, uniforms: { f: { value: 0 } },
-    vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader: 'varying vec2 u;uniform float f;void main(){float w=.5*u.y+.0001;float d=abs(u.x-.5)/w;float b=smoothstep(1.,.93,d);float a=b*(.10+.12*pow(d,6.))*pow(1.-u.y,.8)*f;gl_FragColor=vec4(vec3(.72,.62,1.)*a,a);}' }));
-  haz.geometry.translate(0, .5, 0); escena.add(haz);
-
   // Estado
   let W = 1, H = 1, asp = 1, movil = false, medioH = 1, medioW = 1, cols = 30, filas = 12;
   const est = { t: 0, px: 0, py: 0, ficha: 0, plazo: 0, plan: 0, torre: 35, sube: 0 };
@@ -94,10 +88,10 @@ export function crearEscena(canvas) {
   const o = { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0, sx: 1, sy: 1, sz: 1, c: GRAFITO, c2: GRAFITO, m: 0, l: 1 };
   const pon = (x, y, z, rx, ry, rz, sx, sy, sz, c, l = 1, c2 = c, m = 0) => { o.x = x; o.y = y; o.z = z; o.rx = rx; o.ry = ry; o.rz = rz; o.sx = sx; o.sy = sy; o.sz = sz; o.c = c; o.l = l; o.c2 = c2; o.m = m; };
   const fuera = i => pon((R[0][i] - .5) * 9, -9 - R[1][i] * 3, (R[2][i] - .5) * 9, 0, R[3][i] * 6, 0, .001, .001, .001, GRAFITO);
-  const anguloHaz = q => (movil ? .42 : .82) * sin(q * PI * 2.3 - .9) + est.px * (movil ? 0 : .3);
 
-  // Puntos rotulados del caos, en fracción de la vista
-  const PEL = [[-.62, .56], [.12, .62], [.6, .3], [-.3, .22], [.42, .72], [.74, -.12], [-.78, .12], [.2, .06]];
+  // Peligros ocultos en el piso de láminas: columna y fila de cada uno
+  const PEL = () => movil ? [[14, 1], [15, 5], [13, 8]] : [[10, 4], [13, 8], [15, 2], [17, 8], [18, 4]];
+  const barrido = q => mez(-16, 17, suave(q / .72));       // la mirada del vigía recorre el piso
 
   const matriz = (i, orden, altura, color) => {
     if (celda[i] < 0) return fuera(i);
@@ -108,23 +102,18 @@ export function crearEscena(canvas) {
 
   const FORMAS = {
     logo(i, q) {
-      if (i > 95) return fuera(i);
+      if (i > 55) return fuera(i);
       const z = -20 + R[2][i] * 26; let x = (R[0][i] - .5) * 30, y = (R[1][i] - .5) * 17;
       if (z > -2) x += x < 0 ? -4.5 : 4.5;
       if (x < -2 && y < 0 && z > -9) y += 8;               // despejar titular y botón
       const t = est.t * .08;
       pon(x * (movil ? .5 : 1), y, z + q * 9, R[3][i] * 6 + t * (R[4][i] - .5) * 3, R[4][i] * 6 + t, R[5][i] * 3, .8, .8, .8, GRAFITO, .7 + R[3][i] * .8);
     },
+    // La operación diaria es un piso en orden; al pasar la mirada, los peligros se levantan
     caos(i, q) {
-      const t = est.t * .12, g = q * 1.4; let x, y, z;
-      if (i < 8) { x = PEL[i][0] * medioW * (movil ? .8 : 1); y = PEL[i][1] * medioH; z = -.5 - R[2][i] * 1.2; }
-      else { x = (R[0][i] - .5) * medioW * 3.1; y = (R[1][i] - .5) * medioH * 2.7; z = -13 + R[2][i] * 15; }
-      y += sin(t * 4 + i) * .08;
-      const e = DIST / (DIST - z), dx = x * e, dy = y * e + medioH * 1.12, d = abs(Math.atan2(dx, dy) - anguloHaz(q));
-      let l = .28 + 2.1 * suave(1.35 - d / .27) * (1 - suave((q - .66) / .14));
-      if ((movil || dx < medioW * .25) && dy < medioH * (movil ? 1.12 : .98)) l *= movil ? .12 : .22;       // no competir con el texto
-      const s = (i < 8 ? .95 : .55 + R[5][i] * .55) * (movil ? .62 : 1);
-      pon(x, y, z, R[3][i] * 6 + (t + g) * (R[4][i] - .5) * 2, R[4][i] * 6 + (t + g) * (R[5][i] - .5) * 2, R[5][i] * 6, s, s, s, GRAFITO, min(1.6, l), i < 8 ? MORADO : PLATA, lim((l - .5) * .9));
+      const c = i % 30, f = floor(i / 30), x = (c - 14.5) * 1.12, z = 5 - f * 1.52, b = barrido(q), d = (x - b) / 2.6, luzB = Math.exp(-d * d);
+      const j = PEL().findIndex(p => p[0] === c && p[1] === f), k = j < 0 ? 0 : suave((b - x + .6) / 2.2), lejos = 1 - .55 * f / 11;
+      pon(x, k * 1.15 + luzB * .1, z, mez(-PI / 2, -.12, k), 0, 0, 1.03 + k * .25, 1.03 + k * .25, 1, GRAFITO, (1.5 + luzB * 2.2) * lejos + k, MORADO, k); if (k) o.l = mez(o.l, 1.7, k);
     },
     muro(i, q) {
       const n = cols * filas; if (i >= n) return fuera(i);
@@ -173,7 +162,7 @@ export function crearEscena(canvas) {
     },
     cierre(i, q) {
       // 360 láminas, 360 grados
-      const a = i * PI / 180, k = suave(q * 1.7), r = mez(.4, 3.45, k), e = movil ? .5 : 1, giro = a + (1 - k) * 1.4;
+      const a = i * PI / 180, k = suave(q * 1.7), r = mez(.4, 3.25, k), e = movil ? .36 : 1, giro = a + (1 - k) * 1.4;
       const barr = ((i / 360 - est.t * .05) % 1 + 1) % 1, b = suave(1 - barr * 5);
       pon(cos(giro) * r * e, sin(giro) * r * e, -.6 + sin(a * 3) * .12, 0, 1.15, giro, .8 * e, .42 * e, .8, GRAFITO, 1.5 + b * .4, i % 90 === 0 ? PLATA : MORADO, i % 90 === 0 ? 1 : b);
     },
@@ -181,11 +170,11 @@ export function crearEscena(canvas) {
   FORMAS.archivo0 = FORMAS.archivo; FORMAS.dias0 = FORMAS.dias; FORMAS.torres0 = (i, q) => FORMAS.torres(i, q, true);
 
   // Encuadre por forma: ángulo, elevación, distancia, altura de mira, desplazamiento en pantalla
-  const orb = (a, e, d, y = 0, ox = .23, extra = {}) => ({ a, e, d: movil ? d * 1.75 : d, y, ox: movil ? 0 : ox, oy: movil ? .23 : 0, logo: null, haz: 0, ...extra });
+  const orb = (a, e, d, y = 0, ox = .23, extra = {}) => ({ a, e, d: movil ? d * 1.75 : d, y, ox: movil ? 0 : ox, oy: movil ? .23 : 0, logo: null, ...extra });
   const VISTA = {
     logo(q) { const k = q * q * (3 - 2 * q), e = movil ? .56 : 1;
       return orb(0, 0, movil ? DIST / 1.75 : DIST, 0, mez(.24, 0, suave(q * 1.4)), { oy: movil ? mez(.2, 0, suave(q * 1.4)) : 0, logo: { x: k * .1 * e, y: -k * 1.35 * e, z: k * 16.5, ry: (1 - k) * (-.36 + est.px * .22), rx: (1 - k) * (.04 + est.py * .12), s: e * .92 } }); },
-    caos: q => orb(0, 0, movil ? DIST / 1.75 : DIST, 0, 0, { oy: 0, haz: suave(q * 9) * (1 - suave((q - .66) / .14)) }),
+    caos: q => orb(-.16 + q * .32, .36, movil ? 9.5 : 15.5, 0, 0, { oy: movil ? -.1 : -.17 }),
     muro: () => orb(0, 0, movil ? DIST / 1.75 : DIST, 0, 0, { oy: 0 }),
     previa: q => orb(.5 + q * .15, .5, 18.5, 1.2),
     diagnostico: q => orb(.65 + q * .1, .44, 18, 1.4),
@@ -199,7 +188,7 @@ export function crearEscena(canvas) {
     torres0: q => orb(-.3 - q * .2, .22, 19, .2, .24),
     torres: () => orb(mez(-.55, .25, est.plan / 2), .2, 18.5, .3, .265),
     cotiza: () => orb(.6, .22, mez(12.5, 17, est.torre / 100), mez(-2.6, .3, est.torre / 100), .24),
-    cierre(q) { const e = movil ? .32 : .6; return orb(0, 0, movil ? DIST / 1.75 : DIST, 0, .262, { oy: movil ? .23 + est.sube : .035, logo: { x: 0, y: -.05, z: mez(-22, 0, suave(q * 1.7)), ry: est.px * .25 + sin(est.t * .4) * .06, rx: est.py * .12, s: e } }); },
+    cierre(q) { const e = movil ? .23 : .6; return orb(0, 0, movil ? DIST / 1.75 : DIST, 0, .262, { oy: movil ? .23 + est.sube : .035, logo: { x: 0, y: -.05, z: mez(-22, 0, suave(q * 1.7)), ry: est.px * .25 + sin(est.t * .4) * .06, rx: est.py * .12, s: e } }); },
   };
 
   function medir() {
@@ -211,20 +200,25 @@ export function crearEscena(canvas) {
   }
 
   const A = { p: new T.Vector3, q: new T.Quaternion, s: new T.Vector3 }, B = { p: new T.Vector3, q: new T.Quaternion, s: new T.Vector3 };
+  // Formas que son la misma figura: entre ellas nada se desarma
+  const FAMILIA = { previa: 'matriz', diagnostico: 'matriz', propuesta: 'orden', implementacion: 'orden' }, fam = n => FAMILIA[n] || n.replace('0', '');
   const eu = new T.Euler, M = new T.Matrix4, v3 = new T.Vector3, ca = [0, 0, 0], cb = [0, 0, 0];
   const toma = (d, c) => { d.p.set(o.x, o.y, o.z); d.q.setFromEuler(eu.set(o.rx, o.ry, o.rz)); d.s.set(o.sx, o.sy, o.sz); for (let j = 0; j < 3; j++) c[j] = mez(o.c[j], o.c2[j], o.m) * o.l; };
 
   // a, b: nombres de forma; qa, qb: avance dentro de cada una; k: transición entre ambas
   function pintar(a, qa, b, qb, k) {
-    const col = laminas.instanceColor.array;
+    const col = laminas.instanceColor.array, igual = fam(a) === fam(b);
     for (let i = 0; i < N; i++) {
-      const ki = k <= 0 ? 0 : k >= 1 ? 1 : suave(k * 1.55 - R[4][i] * .55);
+      const ki = k <= 0 ? 0 : k >= 1 ? 1 : igual ? suave(k) : suave(k * 1.5 - i / N * .5);       // relevo en fila, no al azar
       if (ki < 1) { FORMAS[a](i, qa); toma(A, ca); }
       if (ki > 0) { FORMAS[b](i, qb); toma(B, cb); }
       const F = ki >= 1 ? B : A;
-      if (ki > 0 && ki < 1) { const arco = sin(ki * PI);
-        A.p.lerp(B.p, ki); A.p.x += (R[0][i] - .5) * 3.2 * arco; A.p.y += (R[1][i] - .3) * 2.4 * arco; A.p.z += (R[2][i] - .5) * 3 * arco;
-        A.q.slerp(B.q, ki); A.s.lerp(B.s, ki); for (let j = 0; j < 3; j++) ca[j] = mez(ca[j], cb[j], ki); }
+      if (ki > 0 && ki < 1) { const arco = igual ? 0 : sin(ki * PI);
+        // Las que sobran se recogen en su sitio y las nuevas nacen en el suyo: solo viaja lo que se transforma
+        if (B.s.x < .01) A.s.multiplyScalar(1 - suave(ki * 2.2));
+        else if (A.s.x < .01) { A.p.copy(B.p); A.q.copy(B.q); A.s.copy(B.s).multiplyScalar(suave(ki * 2.2 - 1.2)); }
+        else { A.p.lerp(B.p, ki); A.p.y += .9 * arco; A.p.z += 1.1 * arco; A.q.slerp(B.q, ki); A.s.lerp(B.s, ki); }
+        for (let j = 0; j < 3; j++) ca[j] = mez(ca[j], cb[j], ki); }
       M.compose(F.p, F.q, F.s); laminas.setMatrixAt(i, M);
       const c = F === B ? cb : ca; col[i * 3] = c[0]; col[i * 3 + 1] = c[1]; col[i * 3 + 2] = c[2];
     }
@@ -235,18 +229,16 @@ export function crearEscena(canvas) {
     cam.position.set(sin(an) * cos(el) * d, y + sin(el) * d, cos(an) * cos(el) * d); cam.lookAt(0, y, 0);
     cam.aspect = asp; cam.setViewOffset(W, H, -m('ox') * W, m('oy') * H, W, H);
 
-    const L = va.logo && k < 1 ? va.logo : vb.logo && k > 0 ? vb.logo : null;
+    const L = va.logo && k < 1 ? va.logo : vb.logo && k >= 1 ? vb.logo : null;
     logo.visible = !!L && L.z < DIST - .3;
     if (L) { const salida = va.logo ? s * 6 : -(1 - s) * 30; logo.position.set(L.x, L.y, L.z + (va.logo && vb.logo ? 0 : salida)); logo.rotation.set(L.rx, L.ry, 0); logo.scale.setScalar(L.s); if (logo.position.z > DIST - .3) logo.visible = false; }
 
-    const f = mez(va.haz, vb.haz, s); haz.visible = f > .01;
-    if (haz.visible) { const q = a === 'caos' ? qa : qb; haz.material.uniforms.f.value = f; haz.position.set(0, -medioH * 1.12, -.2); haz.rotation.z = -anguloHaz(q); const h = medioH * 3; haz.scale.set(h * 2 * Math.tan(.27), h, 1); }
     gl.render(escena, cam);
   }
 
-  // Posición en pantalla de los peligros iluminados
+  // Posición en pantalla de los peligros ya descubiertos
   function peligros(q) {
-    return PEL.map((_, i) => { FORMAS.caos(i, q); const l = o.l; v3.set(o.x, o.y, o.z).project(cam); return [(v3.x * .5 + .5) * W, (-v3.y * .5 + .5) * H, suave((l - .9) / .8)]; });
+    return PEL().map(([c, f]) => { FORMAS.caos(f * 30 + c, q); const m = o.m; v3.set(o.x + (movil ? 0 : .7), o.y + (movil ? 1 : .3), o.z).project(cam); return [(v3.x * .5 + .5) * W, (-v3.y * .5 + .5) * H, suave((m - .6) / .4) * (1 - suave((q - .9) / .08))]; });
   }
   medir();
   return { est, medir, pintar, peligros };
