@@ -90,7 +90,7 @@ export function crearEscena(canvas) {
   const fuera = i => pon((R[0][i] - .5) * 9, -9 - R[1][i] * 3, (R[2][i] - .5) * 9, 0, R[3][i] * 6, 0, .001, .001, .001, GRAFITO);
 
   // Peligros ocultos en el piso de láminas: columna y fila de cada uno
-  const PEL = () => movil ? [[14, 1], [15, 5], [13, 8]] : [[10, 4], [13, 8], [15, 2], [17, 8], [18, 4]];
+  const PEL = () => movil ? [[14, 1], [15, 5], [13, 8]] : [[10, 4], [14, 8], [14, 2], [17, 10], [18, 4]];
   const barrido = q => mez(-16, 17, suave(q / .72));       // la mirada del vigía recorre el piso
 
   const matriz = (i, orden, altura, color) => {
